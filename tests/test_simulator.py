@@ -75,7 +75,7 @@ def test_sled_frame_matches_the_spec():
     assert can_id == 0
     assert data == bytes([0x39, 0x30, 9, 0, 0xAD, 0x61, 2, 0])
     assert m.read_sled(data) == {
-        "distance": 123.45, "speed": 0.9, "force": 2500.5, "sled_state": "pulling"}
+        "distance": 123.45, "speed_mph": 6.14, "speed": 0.9, "force": 2500.5, "sled_state": "pulling"}
 
 
 def test_serial_goes_out_as_a_j1939_broadcast():
