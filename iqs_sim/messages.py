@@ -34,13 +34,12 @@ def sled_frame(distance_ft: float, speed_fps: float, force_lbf: float, state: st
 
 
 def read_sled(data: bytes) -> Dict[str, object]:
-    """What can_parse posts for a sled frame, including the 10x low speed.
-
-    When can_parse starts sending a correct `speed_mph`, change this with it.
-    """
+    """What can_parse posts for a sled frame: the right speed, and the 10x low one
+    that the website still corrects for the older programs."""
     distance, speed, force, state, _ = struct.unpack("<HHHBB", data)
     return {
         "distance": round(distance * 0.01, 2),
+        "speed_mph": round(speed * 3600 / 5280, 2),
         "speed": round(speed * 0.1, 1),
         "force": round(force * 0.1, 1),
         "sled_state": _STATE_NAMES.get(state, "unknown"),
