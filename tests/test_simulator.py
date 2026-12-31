@@ -5,6 +5,7 @@ from collections import defaultdict
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 
+import can
 import pytest
 
 from iqs_sim import cli, messages as m
@@ -306,6 +307,33 @@ def test_engine_answers_a_serial_request_only_while_connected():
     finally:
         sink.close()
         reader.shutdown()
+
+
+def test_sled_and_engine_can_share_one_adapter():
+    listener = can.Bus(interface="virtual", channel="test_shared", preserve_timestamps=True)
+    sink = CanSink("virtual", "test_shared", "test_shared")
+    try:
+        sink.send_sled(m.sled_frame(1, 2, 3, "pulling"))
+        sink.send_engine(m.eec1_frame({"eng_speed": 1500, "eng_percent_torque": 20}))
+        assert [listener.recv(1).arbitration_id for _ in range(2)] == [m.SLED_ID, m.EEC1_ID]
+        sink.serial = "ABC123"
+        listener.send(can.Message(arbitration_id=0x00EAFF00, data=b"\xec\xfe\x00", is_extended_id=True))
+        assert listener.recv(1).arbitration_id == m.vin_frames("ABC123")[0][0]
+    finally:
+        assert sink.close()
+        listener.shutdown()
+
+
+def test_each_team_plays_with_its_own_engine(monkeypatch, capsys):
+    played = []
+    monkeypatch.setattr("iqs_sim.cli.play", lambda runs: played.extend(
+        (run._engine._report.serial, run.model.reset_s) for run in runs))
+    monkeypatch.setattr("iqs_sim.cli.time.sleep", lambda s: played.append(s))
+    assert cli.main(["pull", "--teams", "2", "--hookup", "15", "--between", "7", "--dry-run"]) == 0
+    assert played == [("SIMULATOR00000001", 15), 7, ("SIMULATOR00000002", 15)]
+    for wrong in (["--serial", "A"], ["--pull-id", "4"]):
+        with pytest.raises(SystemExit):
+            cli.main(["pull", "--teams", "2", "--dry-run", *wrong])
 
 
 def test_saved_readings_are_turned_into_samples():

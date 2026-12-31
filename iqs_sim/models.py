@@ -47,6 +47,7 @@ class Pull:
         self.distance = self.speed = self.force = 0.0
         self.load = 0.1
         self.done = False
+        self.reset_s = self.RESET_S
         self._in_state = 0.0
         self._pause_left = self.PAUSE_S if pause else 0.0
 
@@ -56,7 +57,7 @@ class Pull:
     def step(self, dt: float) -> None:
         self._in_state += dt
         if self.state == "resetting":
-            if self._in_state >= self.RESET_S:
+            if self._in_state >= self.reset_s:
                 self._enter("pulling")
         elif self.state == "pulling":
             self._pull(dt)

@@ -199,15 +199,14 @@ class CanSink:
     def __init__(self, interface: str, sled_channel: str, engine_channel: str):
         import can  # only needed with --can
 
-        if sled_channel == engine_channel:
-            raise ValueError("the sled and the engine need separate CAN channels")
         self._can = can
         # Multicast groups on one port hear each other, so the engine gets its own.
         engine_options = {"port": ENGINE_UDP_PORT} if interface == "udp_multicast" else {}
         self._sled = can.Bus(interface=interface, channel=sled_channel, bitrate=250000)
         try:
-            self._engine = can.Bus(interface=interface, channel=engine_channel, bitrate=250000,
-                                   **engine_options)
+            # On one channel both use one adapter. Their IDs differ, so they can share a bus.
+            self._engine = self._sled if engine_channel == sled_channel else can.Bus(
+                interface=interface, channel=engine_channel, bitrate=250000, **engine_options)
         except Exception:
             self._sled.shutdown()
             raise
@@ -256,6 +255,7 @@ class CanSink:
         self._stop.set()
         self._thread.join(2)
         self._sled.shutdown()
-        self._engine.shutdown()
+        if self._engine is not self._sled:
+            self._engine.shutdown()
         print(f"\nCAN frames sent: {self.sent}" + (f", FAILED: {self.errors}" if self.errors else ""))
         return self.errors == 0
