@@ -28,6 +28,8 @@ To see the messages without a server, add `--dry-run`.
 | `--engine-lost` | The engine connection drops for 10 seconds, with the tractor still driving |
 | `--serial ABC123` | A particular engine, such as the wrong team's |
 | `--seed 1` | The same run every time |
+| `--teams 3` | A run for each of three teams, with engines `SIMULATOR00000001` to `SIMULATOR00000003` |
+| `--hookup 15` | The tractor is connected for 15 seconds before the sled pulls |
 | `--repeat 0` | Keeps going until you press Ctrl+C |
 
 `python sim.py --help` lists the rest.
@@ -59,6 +61,26 @@ python sim.py pull --can socketcan --skip can_parse engine_decode
 `--skip` stops the simulator posting for the programs you are testing, so readings don't arrive twice. The engine gives its serial only when asked, as a real one does.
 
 Without Linux, `--can udp_multicast` sends the frames to other python-can programs: the sled and load toad on `239.74.163.2` port 43113, and the engine on `239.74.163.3` port 43114. The simulator refuses a bus that isn't virtual unless you add `--allow-real-can`, because its frames would mix with real ones.
+
+### Real CAN adapters
+
+To test the wiring and the programs together, send from one adapter and read with another. A CAN bus needs both: an adapter alone on a bus can't send anything. Connect CAN high to high and low to low, with a 120 ohm resistor at each end, at 250 kbit/s.
+
+The sled and the engine can share one pair of wires, because their messages have different IDs:
+
+```bash
+sudo ip link set can0 up type can bitrate 250000
+python sim.py pull --teams 3 --hookup 15 --rate 100 --no-http \
+    --can socketcan --allow-real-can --sled-channel can0 --engine-channel can0
+```
+
+On the computer that reads, start both programs on the one bus: `can_parse --channel can0` and `engine_decode --channel can0 --location pull`. **Never do this with a real tractor or sled connected.**
+
+## A whole event
+
+The website can make a made-up event whose engines have the serials that `--teams` uses: `python manage.py test_event start` there. Choose its hook on run control and switch the pull to automatic. Then each pull starts, ends and is saved by itself.
+
+`--clock` and `--quick` only shorten the simulator's own clock. The website's durability clock always runs 20 minutes, so finish a shorter run by hand on run control.
 
 ## Playing back a real pull
 
