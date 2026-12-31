@@ -1,1 +1,3 @@
-mysql-connector-python==9.5.0
+requests>=2.31
+python-can>=4.3
+msgpack>=1.0  # for --can udp_multicast
